@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+
+# Environment / Virtual env
+.env
+.venv
+venv/
+sas/
+
+# IDE
+.vscode/
+.idea/
+.gemini/
+.claude/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Large data files
+*.csv
+*.sqlite3
+*.sqlite3-journal
+
+# Logs
+*.log
+
+# Build output
+dist/
+build/
+
+# Backend specifics (also covered by backend/.gitignore)
+backend/__pycache__/
+backend/media/*
+backend/staticfiles/*
+backend/ml_models_data/
+backend/sas/
+backend/db.sqlite3
+backend/*.log
+backend/*.csv
+
+# App specifics
+app/node_modules/
+app/dist/

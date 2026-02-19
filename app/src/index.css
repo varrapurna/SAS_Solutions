@@ -1,0 +1,279 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Sora:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Light Mode (Default) */
+    --background: 210 40% 98%; /* #f8fafc */
+    --foreground: 222 47% 11%; /* #0f172a */
+
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+
+    --primary: 239 84% 67%; /* Indigo #6366F1 */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222 47% 11.2%;
+
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+
+    --accent: 174 75% 40%;
+    --accent-foreground: 210 40% 98%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 239 84% 67%;
+
+    --radius: 0.75rem;
+
+    /* Semantic Mappings for "SAS" Design System (Light) */
+    --sas-navy: #F5F7FA;
+    --sas-navy-light: #ffffff;
+    --sas-lavender: #6366F1; /* Indigo primary */
+    --sas-teal: #0d9488;
+    --sas-gold: #d97706;
+    --sas-text: #263238;
+    --sas-text-secondary: #717171;
+
+    --glass-border: rgba(99, 102, 241, 0.15);
+    --glass-bg: rgba(255, 255, 255, 0.8);
+  }
+
+  .dark {
+    /* Dark Mode */
+    --background: 222 47% 4%;
+    --foreground: 230 60% 98%;
+
+    --card: 222 40% 6%;
+    --card-foreground: 230 60% 98%;
+
+    --popover: 222 40% 6%;
+    --popover-foreground: 230 60% 98%;
+
+    --primary: 239 84% 67%; /* Indigo */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 222 30% 12%;
+    --secondary-foreground: 230 60% 98%;
+
+    --muted: 222 30% 12%;
+    --muted-foreground: 227 30% 70%;
+
+    --accent: 174 75% 40%;
+    --accent-foreground: 230 60% 98%;
+
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 220 20% 18%;
+    --input: 222 30% 15%;
+    --ring: 239 84% 67%;
+
+    /* Semantic Mappings (Dark) */
+    --sas-navy: #0f172a;
+    --sas-navy-light: #1e293b;
+    --sas-lavender: #6366F1; /* Indigo primary */
+    --sas-teal: #14b8a6;
+    --sas-gold: #f59e0b;
+    --sas-text: #e2e8f0;
+    --sas-text-secondary: #94a3b8;
+
+    --glass-border: rgba(99, 102, 241, 0.18);
+    --glass-bg: rgba(30, 41, 59, 0.7);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-[var(--sas-navy)] text-[var(--sas-text)] antialiased transition-colors duration-300;
+    font-family: "Inter", sans-serif;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: "Sora", sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  code, pre, .mono {
+    font-family: "IBM Plex Mono", monospace;
+  }
+}
+
+@layer components {
+  .glass-card {
+    @apply relative rounded-[22px] border backdrop-blur-[16px] backdrop-saturate-[120%] transition-colors duration-300;
+    border-color: var(--glass-border);
+    background-color: var(--glass-bg);
+  }
+
+  /* Dark mode specific overlay */
+  .dark .glass-card::before {
+    content: "";
+    @apply absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[rgba(99,102,241,0.3)] to-transparent;
+  }
+
+  .glow-orb {
+    @apply absolute rounded-full;
+    background: radial-gradient(
+      circle,
+      rgba(99, 102, 241, 0.15) 0%,
+      transparent 70%
+    );
+    filter: blur(40px);
+    animation: glow-pulse 4s ease-in-out infinite;
+  }
+
+  .chart-bg {
+    @apply rounded-xl;
+    background-color: rgba(99, 102, 241, 0.10);
+  }
+
+  .dark .chart-bg {
+    background-color: rgba(99, 102, 241, 0.12);
+  }
+
+  .text-gradient {
+    @apply bg-gradient-to-r from-[var(--sas-lavender)] to-[var(--sas-teal)] bg-clip-text text-transparent;
+  }
+
+  .btn-primary {
+    @apply px-6 py-3 rounded-xl bg-[#6366F1] text-white font-semibold transition-all duration-300;
+    @apply hover:bg-[#4F46E5] hover:translate-y-[-2px] hover:shadow-lg;
+    @apply active:scale-[0.98];
+  }
+
+  .btn-secondary {
+    @apply px-6 py-3 rounded-xl border border-[var(--glass-border)] text-[var(--sas-text)] font-medium transition-all duration-300;
+    @apply hover:border-[var(--sas-lavender)] hover:translate-y-[-2px];
+  }
+
+  .section-pinned {
+    @apply relative w-screen h-screen overflow-hidden;
+  }
+
+  /* Only show grain in dark mode */
+  .dark .grain-overlay {
+    @apply fixed inset-0 pointer-events-none z-[1000];
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23noise)'/%3E%3C/svg%3E");
+    opacity: 0.04;
+    mix-blend-mode: overlay;
+  }
+}
+
+@layer utilities {
+  .animation-delay-100 { animation-delay: 100ms; }
+  .animation-delay-200 { animation-delay: 200ms; }
+  .animation-delay-300 { animation-delay: 300ms; }
+  .animation-delay-400 { animation-delay: 400ms; }
+}
+
+@keyframes glow-pulse {
+  0%, 100% { opacity: 0.08; }
+  50% { opacity: 0.16; }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(-6px); }
+  50% { transform: translateY(6px); }
+}
+
+.animate-float {
+  animation: float 5s ease-in-out infinite;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--sas-navy-light);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(99, 102, 241, 0.3);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(99, 102, 241, 0.5);
+}
+
+/* Chart Styles - Dynamic */
+.recharts-tooltip-wrapper {
+  outline: none !important;
+}
+
+.recharts-default-tooltip {
+  background: var(--sas-navy-light) !important;
+  border: 1px solid var(--glass-border) !important;
+  border-radius: 12px !important;
+  backdrop-filter: blur(10px);
+  color: var(--sas-text) !important;
+}
+
+::selection {
+  background: rgba(99, 102, 241, 0.3);
+  color: var(--sas-text);
+}
+
+/* Inputs & Forms */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="search"],
+textarea,
+select {
+  background-color: var(--sas-navy-light);
+  color: var(--sas-text);
+  border-color: var(--border);
+}
+
+input:focus, textarea:focus, select:focus {
+  background-color: var(--sas-navy);
+  border-color: var(--sas-lavender);
+  outline: none;
+}
+
+/* Checkbox */
+input[type="checkbox"] {
+  appearance: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid var(--border);
+  border-radius: 0.25rem;
+  background-color: var(--sas-navy-light);
+  cursor: pointer;
+}
+
+input[type="checkbox"]:checked {
+  background-color: var(--sas-lavender);
+  border-color: var(--sas-lavender);
+}
+
+input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  display: block;
+}

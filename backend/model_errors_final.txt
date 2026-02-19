@@ -1,0 +1,8 @@
+--- Model Report ---
+Product Predictor (RF): 0.4669 (Status: ready)
+Customer Segmentation (K-Means): 0.5796 (Status: training)
+Category Classifier (XGBoost): 0.7270 (Status: ready)
+Region Classifier (LogReg): ERROR - at least one array or dtype is required
+Segment Predictor (DT): 1.0000 (Status: ready)
+Category Classifier (RF): 0.8118 (Status: ready)
+--- End ---
