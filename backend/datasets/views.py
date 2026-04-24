@@ -283,6 +283,39 @@ def get_regions(request, dataset_id):
         )
 
 
+@api_view(['GET'])
+@permission_classes([permissions.IsAuthenticated])
+def dataset_download(request, dataset_id):
+    """Download the original dataset file"""
+    try:
+        dataset = Dataset.objects.get(id=dataset_id, is_active=True)
+
+        if not request.user.is_admin and dataset.uploaded_by != request.user:
+            return Response({'error': 'Permission denied'}, status=status.HTTP_403_FORBIDDEN)
+
+        import os
+        from django.http import FileResponse
+
+        file_path = dataset.file.path
+        if not os.path.exists(file_path):
+            return Response({'error': 'File not found on server'}, status=status.HTTP_404_NOT_FOUND)
+
+        response = FileResponse(open(file_path, 'rb'), content_type='application/octet-stream')
+        response['Content-Disposition'] = f'attachment; filename="{dataset.filename}"'
+
+        UserActivity.objects.create(
+            user=request.user,
+            action='download',
+            description=f'Downloaded dataset: {dataset.filename}',
+            metadata={'dataset_id': str(dataset.id)}
+        )
+
+        return response
+
+    except Dataset.DoesNotExist:
+        return Response({'error': 'Dataset not found'}, status=status.HTTP_404_NOT_FOUND)
+
+
 def process_csv_file(dataset_id):
     """Process CSV file and import data"""
     print(f"[{datetime.now()}] Starting CSV processing for dataset {dataset_id}")
@@ -336,30 +369,32 @@ def process_csv_file(dataset_id):
                 for col in df.columns:
                     if col == cand:
                         return col
-            # Try partial match
+            # Try word-segment match: candidate words must be a subset of column words (split by '_')
             for cand in candidates:
+                cand_parts = set(cand.split('_'))
                 for col in df.columns:
-                    if cand in col and len(col) < len(cand) + 10: # Avoid matching very long strings falsely
-                         # Exclude obviously wrong matches for generic terms
-                         if 'total' in cand and 'review' in col: continue
-                         if 'sales' in cand and 'rank' in col: continue
-                         return col
+                    col_parts = set(col.split('_'))
+                    if cand_parts.issubset(col_parts):
+                        if 'total' in cand and 'review' in col: continue
+                        if 'sales' in cand and 'rank' in col: continue
+                        return col
             return None
 
         # Smart Mapping
         column_mapping = {
             'order_id': find_col(df, ['order_id', 'id', 'transaction_id', 'asin', 'uniq_id']), 
             'date': find_col(df, ['date', 'time', 'timestamp', 'data_collected_at', 'purchased_at']),
-            'product': find_col(df, ['product', 'title', 'item_name', 'name', 'style', 'sku', 'product_name']),
+            'product': find_col(df, ['product_name', 'product', 'title', 'item_name', 'name', 'style', 'sku']),
             'category': find_col(df, ['category', 'nav', 'department', 'product_category_tree']),
             'price': find_col(df, ['price', 'amount', 'mrp', 'selling', 'cost', 'discounted_price', 'retail_price']),
             'quantity': find_col(df, ['quantity', 'qty', 'count', 'purchased_last_month', 'pieces']),
             'total_amount': find_col(df, ['total_amount', 'total_revenue', 'sales_amount', 'revenue', 'gross_sales']),
-            'region': find_col(df, ['region', 'state', 'city', 'location', 'country']),
+            'region': find_col(df, ['state', 'region', 'location', 'country']),
+            'city': find_col(df, ['city', 'town', 'district']),
             'customer_segment': find_col(df, ['segment', 'type', 'class']),
         }
         
-        print(f"DEBUG: Column Mapping detected: {column_mapping}")
+        print(f"Column mapping: { {k: v for k, v in column_mapping.items() if v} }")
 
         # Convert date column
         date_col = column_mapping['date']
@@ -407,9 +442,6 @@ def process_csv_file(dataset_id):
 
         if column_mapping['price']:
             df['_price'] = clean_currency(df[column_mapping['price']])
-            # Debug first 5 rows
-            for i in range(min(5, len(df))):
-                print(f"DEBUG Row {i}: Price raw='{df[column_mapping['price']].iloc[i]}', Parsed={df['_price'].iloc[i]}")
         else:
             df['_price'] = 0.0
 
@@ -428,26 +460,45 @@ def process_csv_file(dataset_id):
         else:
             df['_region'] = 'Unknown'
 
+        if column_mapping['city']:
+            df['_city'] = df[column_mapping['city']].astype(str).str[:100]
+        else:
+            df['_city'] = df['_region'] # Fallback to region/state name if city is missing
+
         # Build records using itertuples (much faster than iterrows)
+        # NOTE: pandas itertuples() silently drops columns starting with '_',
+        # so we renamed them to 'p_' prefix below.
+        df = df.rename(columns={
+            '_order_id': 'p_order_id',
+            '_date': 'p_date',
+            '_product': 'p_product',
+            '_category': 'p_category',
+            '_price': 'p_price',
+            '_quantity': 'p_quantity',
+            '_total_amount': 'p_total_amount',
+            '_region': 'p_region',
+            '_city': 'p_city',
+        })
+
         records = []
         for row in df.itertuples(index=True):
             try:
                 record = SalesData(
                     dataset=dataset,
-                    order_id=row._order_id,
-                    date=row._date,
-                    product=row._product,
-                    category=row._category,
-                    price=row._price,
-                    quantity=row._quantity,
-                    total_amount=row._total_amount,
-                    region=row._region,
-                    city=row._region,
+                    order_id=row.p_order_id,
+                    date=row.p_date,
+                    product=row.p_product,
+                    category=row.p_category,
+                    price=row.p_price,
+                    quantity=row.p_quantity,
+                    total_amount=row.p_total_amount,
+                    region=row.p_region,
+                    city=row.p_city,
                     country='Unknown',
                     payment_method='Unknown',
                     shipping_method='Unknown',
                     customer_segment='Individual',
-                    customer_id=row._order_id,
+                    customer_id=row.p_order_id,
                     discount=0,
                     tax=0,
                 )
@@ -474,12 +525,21 @@ def process_csv_file(dataset_id):
         dataset.status = 'ready'
         dataset.processed_at = timezone.now()
         dataset.save()
-        
+
         # Update import log
         import_log.status = 'completed'
         import_log.rows_processed = dataset.row_count
         import_log.completed_at = timezone.now()
         import_log.save()
+
+        # Notify the uploader
+        from accounts.models import Notification
+        Notification.objects.create(
+            user=dataset.uploaded_by,
+            title='Dataset Ready',
+            message=f'"{dataset.filename}" has been processed — {dataset.row_count} rows imported successfully.',
+            notification_type='success',
+        )
         
     except Exception as e:
         import traceback

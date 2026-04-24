@@ -69,6 +69,7 @@ backend/
 ## Features Implemented
 
 ### 1. Authentication & User Management
+
 - **JWT-based authentication** with access and refresh tokens
 - **Role-based access control** (Admin/User roles)
 - **User CRUD operations** (Admin only for create/update/delete)
@@ -77,6 +78,7 @@ backend/
 - **Notification system**
 
 **API Endpoints:**
+
 - `POST /api/auth/login/` - User login
 - `POST /api/auth/logout/` - User logout
 - `POST /api/auth/refresh/` - Refresh access token
@@ -86,6 +88,7 @@ backend/
 - `GET/PUT/DELETE /api/auth/users/<id>/` - User details (Admin)
 
 ### 2. Dataset Management
+
 - **CSV/Excel/JSON file upload** with drag-and-drop support
 - **Automatic data processing** with Pandas
 - **Dataset metadata tracking** (row count, columns, file size)
@@ -94,6 +97,7 @@ backend/
 - **Advanced filtering** by date, category, region, price range
 
 **API Endpoints:**
+
 - `GET/POST /api/datasets/` - List/Upload datasets
 - `GET/PUT/DELETE /api/datasets/<id>/` - Dataset details
 - `GET /api/datasets/<id>/preview/` - Preview dataset
@@ -101,6 +105,7 @@ backend/
 - `POST /api/datasets/<id>/filter/` - Filter sales data
 
 ### 3. Analytics & Visualization
+
 - **KPI calculations**: Total Revenue, Orders, AOV, Unique Customers
 - **Revenue trends** with monthly aggregation
 - **Sales by category** for pie charts
@@ -112,6 +117,7 @@ backend/
 - **Dashboard widgets** for custom layouts
 
 **API Endpoints:**
+
 - `GET /api/analytics/datasets/<id>/kpis/` - Get KPIs
 - `GET /api/analytics/datasets/<id>/revenue-trend/` - Revenue trend
 - `GET /api/analytics/datasets/<id>/sales-by-category/` - Sales by category
@@ -123,6 +129,7 @@ backend/
 - `GET/POST /api/analytics/widgets/` - Dashboard widgets
 
 ### 4. Machine Learning
+
 - **5 ML Models**:
   1. Random Forest Classifier
   2. K-Means Clustering
@@ -137,6 +144,7 @@ backend/
 - **Anomaly detection** using IQR and Z-score methods
 
 **API Endpoints:**
+
 - `GET/POST /api/ml/models/` - List/Create ML models
 - `GET/PUT/DELETE /api/ml/models/<id>/` - ML model details
 - `POST /api/ml/models/<id>/train/` - Train model
@@ -147,6 +155,7 @@ backend/
 - `POST /api/ml/anomalies/<anomaly_id>/resolve/` - Resolve anomaly
 
 ### 5. PDF Report Generation
+
 - **Multiple report templates**: Sales Summary, Forecast, Segmentation
 - **Professional PDF layout** with ReportLab
 - **KPI tables** with styled formatting
@@ -155,6 +164,7 @@ backend/
 - **Scheduled reports** (daily, weekly, monthly, quarterly)
 
 **API Endpoints:**
+
 - `GET/POST /api/reports/` - List/Create reports
 - `GET/DELETE /api/reports/<id>/` - Report details
 - `GET /api/reports/<id>/download/` - Download PDF
@@ -165,21 +175,25 @@ backend/
 ## Database Models
 
 ### Accounts
+
 - **User**: Custom user model with role-based access
 - **UserActivity**: Audit log for user actions
 - **Notification**: User notification system
 
 ### Datasets
+
 - **Dataset**: Uploaded file metadata
 - **SalesData**: Individual sales records
 - **DataImportLog**: Import operation logs
 
 ### Analytics
+
 - **DashboardWidget**: Custom dashboard widgets
 - **SavedView**: Saved filter configurations
 - **KPIThreshold**: KPI alert thresholds
 
 ### ML Models
+
 - **MLModel**: ML model configuration
 - **ClassificationResult**: Classification results
 - **Prediction**: Individual predictions
@@ -187,21 +201,22 @@ backend/
 - **AnomalyDetection**: Detected anomalies
 
 ### Reports
+
 - **Report**: Generated reports
 - **ReportTemplate**: Report templates
 - **ScheduledReport**: Scheduled recurring reports
 
 ## Tech Stack
 
-| Component | Technology |
-|-----------|------------|
-| Framework | Django 5.x + Django REST Framework |
-| Database | MySQL 8.0+ (SQLite for dev) |
-| Authentication | JWT (PyJWT) |
-| ML Libraries | scikit-learn, XGBoost, pandas, numpy |
-| PDF Generation | ReportLab |
-| CORS | django-cors-headers |
-| Background Tasks | Celery + Redis |
+| Component        | Technology                           |
+| ---------------- | ------------------------------------ |
+| Framework        | Django 5.x + Django REST Framework   |
+| Database         | MySQL 8.0+ (SQLite for dev)          |
+| Authentication   | JWT (PyJWT)                          |
+| ML Libraries     | scikit-learn, XGBoost, pandas, numpy |
+| PDF Generation   | ReportLab                            |
+| CORS             | django-cors-headers                  |
+| Background Tasks | Celery + Redis                       |
 
 ## Installation & Setup
 
@@ -209,12 +224,14 @@ backend/
 
 ```bash
 cd backend
+#backend\sas\Scripts\activate
 python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 python manage.py migrate
 python manage.py init_data
 python manage.py runserver
+
 ```
 
 ### Docker Setup
@@ -235,15 +252,15 @@ Full API documentation is available in `API_DOCUMENTATION.md`.
 
 ## Key Files
 
-| File | Description |
-|------|-------------|
-| `requirements.txt` | Python dependencies |
-| `Dockerfile` | Docker image configuration |
-| `docker-compose.yml` | Multi-container setup |
-| `.env.example` | Environment variables template |
-| `README.md` | Project documentation |
-| `API_DOCUMENTATION.md` | API endpoint documentation |
-| `sample_data/sample_sales.csv` | Sample data for testing |
+| File                           | Description                    |
+| ------------------------------ | ------------------------------ |
+| `requirements.txt`             | Python dependencies            |
+| `Dockerfile`                   | Docker image configuration     |
+| `docker-compose.yml`           | Multi-container setup          |
+| `.env.example`                 | Environment variables template |
+| `README.md`                    | Project documentation          |
+| `API_DOCUMENTATION.md`         | API endpoint documentation     |
+| `sample_data/sample_sales.csv` | Sample data for testing        |
 
 ## Statistics
 

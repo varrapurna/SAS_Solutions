@@ -61,10 +61,21 @@ export function Settings() {
   const handleProfileSave = async () => {
     setIsSaving(true);
     try {
-        // Mock API call since we don't have dedicated Profile Update endpoint confirmed yet
-        // In real impl: await fetchApi('/auth/profile/', { method: 'PATCH', body: JSON.stringify(profile) })
-        await new Promise(r => setTimeout(r, 800)); // Simulate delay
-        toast.success("Profile updated successfully");
+        const res = await fetchApi('/auth/profile/', {
+            method: 'PATCH',
+            body: JSON.stringify({
+                first_name: profile.firstName,
+                last_name: profile.lastName,
+                phone: profile.phone,
+                department: profile.department,
+            }),
+        });
+        if (res.ok) {
+            toast.success("Profile updated successfully");
+        } else {
+            const err = await res.json();
+            toast.error(err.error || "Failed to update profile");
+        }
     } catch (error) {
         toast.error("Failed to update profile");
     } finally {
@@ -88,7 +99,8 @@ export function Settings() {
             method: 'POST',
             body: JSON.stringify({
                 current_password: security.currentPassword,
-                new_password: security.newPassword
+                new_password: security.newPassword,
+                confirm_password: security.confirmPassword,
             })
         });
 

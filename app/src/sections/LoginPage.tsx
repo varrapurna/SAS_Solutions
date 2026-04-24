@@ -165,25 +165,25 @@ export function LoginPage() {
           <div className="flex flex-col items-center text-center -mt-8">
             <LoginIllustration />
             <h1 className="text-3xl font-bold text-white mt-6 mb-3 leading-tight">
-              Lessons and insights
+              Turn sales data into
               <br />
-              <span className="text-[#6366F1]">from 8 years</span>
+              <span className="text-[#6366F1]">actionable insights</span>
             </h1>
             <p className="text-base text-[#ABBED1] max-w-sm leading-relaxed">
-              Where to grow your business as a photographer: site or social media?
+              AI-powered analytics that help B2B teams close more deals and forecast with confidence.
             </p>
           </div>
 
           {/* Stats bar */}
           <div className="flex items-center justify-center gap-8 bg-white/[0.04] backdrop-blur-sm rounded-xl p-5 border border-white/[0.06]">
             <div className="text-center">
-              <p className="text-2xl font-bold text-white">2,400+</p>
-              <p className="text-xs text-[#ABBED1] mt-0.5">Members</p>
+              <p className="text-2xl font-bold text-white">500+</p>
+              <p className="text-xs text-[#ABBED1] mt-0.5">Businesses</p>
             </div>
             <div className="w-px h-10 bg-white/10" />
             <div className="text-center">
-              <p className="text-2xl font-bold text-white">46K+</p>
-              <p className="text-xs text-[#ABBED1] mt-0.5">Clubs</p>
+              <p className="text-2xl font-bold text-white">95%</p>
+              <p className="text-xs text-[#ABBED1] mt-0.5">ML Accuracy</p>
             </div>
             <div className="w-px h-10 bg-white/10" />
             <div className="text-center">
@@ -214,7 +214,7 @@ export function LoginPage() {
             <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#6366F1] via-[#818CF8] to-[#6366F1] rounded-t-2xl" />
 
             <div className="text-center mb-8">
-              <div className="w-12 h-12 mx-auto mb-4 rounded-xl bg-[#EEF2FF] dark:bg-[#1a2e1a] flex items-center justify-center">
+              <div className="w-12 h-12 mx-auto mb-4 rounded-xl bg-[#EEF2FF] dark:bg-[#1e2040] flex items-center justify-center">
                 <Lock className="w-5 h-5 text-[#6366F1]" />
               </div>
               <h2 className="text-2xl font-bold text-[#263238] dark:text-white mb-2">

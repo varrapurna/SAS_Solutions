@@ -44,7 +44,13 @@ export function UserManagement() {
     email: '',
     role: 'user' as UserRole,
     password: '',
+    password_confirm: '',
   });
+
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editingUser, setEditingUser] = useState<UserData | null>(null);
+  const [editForm, setEditForm] = useState({ username: '', email: '', role: 'user' as UserRole });
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
 
   const fetchUsers = async () => {
     try {
@@ -72,8 +78,13 @@ export function UserManagement() {
   );
 
   const handleAddUser = async () => {
-    if (!newUser.username || !newUser.email || !newUser.password) {
+    if (!newUser.username || !newUser.email || !newUser.password || !newUser.password_confirm) {
       toast.error('Please fill in all fields');
+      return;
+    }
+
+    if (newUser.password !== newUser.password_confirm) {
+      toast.error('Passwords do not match');
       return;
     }
 
@@ -88,7 +99,7 @@ export function UserManagement() {
         if (res.ok) {
             toast.success('User added successfully!');
             setShowAddModal(false);
-            setNewUser({ username: '', email: '', role: 'user', password: '' });
+            setNewUser({ username: '', email: '', role: 'user', password: '', password_confirm: '' });
             fetchUsers();
         } else {
             const err = await res.json();
@@ -142,6 +153,37 @@ export function UserManagement() {
         }
     } catch (error) {
         toast.error("Error updating status");
+    }
+  };
+
+  const handleOpenEdit = (user: UserData) => {
+    setEditingUser(user);
+    setEditForm({ username: user.username, email: user.email, role: user.role });
+    setShowEditModal(true);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editingUser) return;
+    setIsSavingEdit(true);
+    try {
+      const res = await fetchApi(`/auth/users/${editingUser.id}/`, {
+        method: 'PATCH',
+        body: JSON.stringify({ username: editForm.username, email: editForm.email, role: editForm.role }),
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        setUsers(users.map(u => u.id === editingUser.id ? { ...u, ...updated } : u));
+        toast.success('User updated successfully');
+        setShowEditModal(false);
+        setEditingUser(null);
+      } else {
+        const err = await res.json();
+        toast.error(err.email?.[0] || err.username?.[0] || 'Failed to update user');
+      }
+    } catch {
+      toast.error('Error updating user');
+    } finally {
+      setIsSavingEdit(false);
     }
   };
 
@@ -267,9 +309,8 @@ export function UserManagement() {
                 <td className="px-6 py-4 text-sas-text-secondary">{user.last_login ? new Date(user.last_login).toLocaleDateString() : 'Never'}</td>
                 <td className="px-6 py-4">
                   <div className="flex items-center justify-end gap-2">
-                    {/* Edit button could be implemented similar to Add */}
-                    <button 
-                      onClick={() => toast.info("Edit feature not yet implemented")}
+                    <button
+                      onClick={() => handleOpenEdit(user)}
                       className="p-2 rounded-lg text-sas-text-secondary hover:bg-sas-navy hover:text-sas-text transition-colors"
                       title="Edit"
                     >
@@ -289,6 +330,59 @@ export function UserManagement() {
           </tbody>
         </table>
       </div>
+
+      {/* Edit User Modal */}
+      {showEditModal && editingUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setShowEditModal(false)} />
+          <div className="relative glass-card w-full max-w-md">
+            <div className="p-6 border-b border-sas-lavender/10 flex items-center justify-between">
+              <h2 className="text-xl font-heading font-semibold text-sas-text">Edit User</h2>
+              <button onClick={() => setShowEditModal(false)} className="p-2 rounded-lg text-sas-text-secondary hover:bg-sas-navy transition-colors">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-sas-text mb-2">Username</label>
+                <input
+                  type="text"
+                  value={editForm.username}
+                  onChange={(e) => setEditForm({ ...editForm, username: e.target.value })}
+                  className="w-full px-4 py-3 rounded-xl bg-sas-navy/50 border border-sas-lavender/10 text-sas-text focus:outline-none focus:border-sas-lavender/30"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-sas-text mb-2">Email</label>
+                <input
+                  type="email"
+                  value={editForm.email}
+                  onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                  className="w-full px-4 py-3 rounded-xl bg-sas-navy/50 border border-sas-lavender/10 text-sas-text focus:outline-none focus:border-sas-lavender/30"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-sas-text mb-2">Role</label>
+                <select
+                  value={editForm.role}
+                  onChange={(e) => setEditForm({ ...editForm, role: e.target.value as UserRole })}
+                  className="w-full px-4 py-3 rounded-xl bg-sas-navy/50 border border-sas-lavender/10 text-sas-text focus:outline-none focus:border-sas-lavender/30"
+                >
+                  <option value="user">User</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
+            </div>
+            <div className="p-6 border-t border-sas-lavender/10 flex justify-end gap-3">
+              <button onClick={() => setShowEditModal(false)} className="btn-secondary">Cancel</button>
+              <button onClick={handleSaveEdit} disabled={isSavingEdit} className="btn-primary flex items-center gap-2">
+                {isSavingEdit ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
+                Save Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Add User Modal */}
       {showAddModal && (
@@ -337,6 +431,17 @@ export function UserManagement() {
                   type="password"
                   value={newUser.password}
                   onChange={(e) => setNewUser({ ...newUser, password: e.target.value })}
+                  placeholder="••••••••"
+                  className="w-full px-4 py-3 rounded-xl bg-sas-navy/50 border border-sas-lavender/10 text-sas-text placeholder:text-sas-text-secondary/50 focus:outline-none focus:border-sas-lavender/30"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-sas-text mb-2">Confirm Password</label>
+                <input
+                  type="password"
+                  value={newUser.password_confirm}
+                  onChange={(e) => setNewUser({ ...newUser, password_confirm: e.target.value })}
                   placeholder="••••••••"
                   className="w-full px-4 py-3 rounded-xl bg-sas-navy/50 border border-sas-lavender/10 text-sas-text placeholder:text-sas-text-secondary/50 focus:outline-none focus:border-sas-lavender/30"
                 />

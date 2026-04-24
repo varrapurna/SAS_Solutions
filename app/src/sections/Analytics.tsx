@@ -33,7 +33,9 @@ const COLORS = ['#6366F1', '#14b8a6', '#f59e0b', '#ef4444', '#2196F3'];
 
 export function Analytics() {
   const [activeTab, setActiveTab] = useState('overview');
-  const [dateRange, setDateRange] = useState('30d');
+  const [dateRange, setDateRange] = useState(() =>
+    sessionStorage.getItem('analyticsDateRange') || 'all'
+  );
   const [isLoading, setIsLoading] = useState(false);
   
   // Data State
@@ -52,7 +54,7 @@ export function Analytics() {
     fetchApi('/datasets/').then(res => res.json()).then(data => {
         const ds = Array.isArray(data) ? data : (data.results || []);
         setDatasets(ds);
-        const active = ds.find((d: any) => d.is_active) || ds[0];
+        const active = ds.find((d: any) => d.status === 'ready') || ds[0];
         if (active) setSelectedDatasetId(active.id);
     });
   }, []);
@@ -93,6 +95,55 @@ export function Analytics() {
     toast.success('Analytics refreshed');
   };
 
+  const handleExport = () => {
+    let data: any[] = [];
+    let headers: string[] = [];
+    let filename = 'analytics';
+
+    switch (activeTab) {
+      case 'overview':
+      case 'sales':
+        data = salesTrendData;
+        headers = ['date', 'revenue', 'orders', 'quantity'];
+        filename = 'revenue-trend';
+        break;
+      case 'products':
+        data = topProducts;
+        headers = ['product', 'revenue', 'units_sold', 'orders', 'avg_price'];
+        filename = 'top-products';
+        break;
+      case 'customers':
+        data = customerSegments;
+        headers = ['segment', 'customer_count', 'total_revenue', 'avg_order_value', 'total_orders'];
+        filename = 'customer-segments';
+        break;
+      case 'regional':
+        data = regionalData;
+        headers = ['region', 'revenue', 'orders', 'avg_order_value'];
+        filename = 'regional-performance';
+        break;
+    }
+
+    if (!data.length) {
+      toast.error('No data to export');
+      return;
+    }
+
+    const csv = [
+      headers.join(','),
+      ...data.map(row => headers.map(h => row[h] ?? '').join(','))
+    ].join('\n');
+
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${filename}-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('Data exported successfully');
+  };
+
   const tabs = [
     { id: 'overview', label: 'Overview', icon: Activity },
     { id: 'sales', label: 'Sales Trends', icon: TrendingUp },
@@ -130,9 +181,12 @@ export function Analytics() {
 
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-sas-navy/50 border border-sas-lavender/10">
             <Calendar className="w-4 h-4 text-sas-text-secondary" />
-            <select 
+            <select
               value={dateRange}
-              onChange={(e) => setDateRange(e.target.value)}
+              onChange={(e) => {
+                setDateRange(e.target.value);
+                sessionStorage.setItem('analyticsDateRange', e.target.value);
+              }}
               className="bg-transparent text-sm text-sas-text focus:outline-none cursor-pointer"
             >
               <option value="7d">Last 7 days</option>
@@ -150,7 +204,7 @@ export function Analytics() {
             <RefreshCw className="w-4 h-4" />
           </button>
           
-          <button className="btn-primary flex items-center gap-2 text-sm">
+          <button onClick={handleExport} className="btn-primary flex items-center gap-2 text-sm">
             <Download className="w-4 h-4" />
             Export
           </button>
@@ -293,15 +347,21 @@ export function Analytics() {
             <h3 className="text-lg font-heading font-semibold text-sas-text mb-4">Top Performing Products</h3>
             <div className="h-96 chart-bg p-2">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={topProducts} layout="vertical">
+                <BarChart data={topProducts} layout="vertical"  style={{ background: 'transparent' }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(99,102,241,0.15)" />
                   <XAxis type="number" stroke="var(--sas-text-secondary)" fontSize={10} tickFormatter={(v) => `$${v/1000}k`} />
                   <YAxis dataKey="product" type="category" stroke="var(--sas-text-secondary)" fontSize={11} width={150} />
                   <Tooltip 
-                     contentStyle={{ backgroundColor: 'var(--sas-navy-light)', border: '1px solid var(--glass-border)', borderRadius: '12px' }}
-                     itemStyle={{ color: 'var(--sas-text)' }}
-                     formatter={(v: number, n: string) => n === 'revenue' ? formatCurrency(v) : v}
-                  />
+                  cursor={{ fill: 'rgba(106, 99, 241, 0.14)' }}
+                  contentStyle={{ 
+                    backgroundColor: 'var(--sas-navy-light)', 
+                    border: '1px solid var(--glass-border)',
+                    borderRadius: '12px',
+                    boxShadow: '0 8px 24px rgba(0,0,0,0.15)'
+                  }}
+                  formatter={(v: number) => formatCurrency(v)}
+              />
+
                   <Bar dataKey="revenue" fill="#6366F1" radius={[0, 4, 4, 0]} name="Revenue" />
                 </BarChart>
               </ResponsiveContainer>
@@ -398,10 +458,15 @@ export function Analytics() {
                   <XAxis dataKey="region" stroke="var(--sas-text-secondary)" fontSize={11} />
                   <YAxis yAxisId="left" stroke="var(--sas-text-secondary)" fontSize={10} tickFormatter={(v) => `$${v/1000}k`} />
                   <YAxis yAxisId="right" orientation="right" stroke="var(--sas-text-secondary)" fontSize={10} />
-                  <Tooltip 
-                    contentStyle={{ backgroundColor: 'var(--sas-navy-light)', border: '1px solid var(--glass-border)', borderRadius: '12px' }}
-                    itemStyle={{ color: 'var(--sas-text)' }}
-                    formatter={(v: number, n: string) => n === 'revenue' ? formatCurrency(v) : v}
+                 <Tooltip 
+                  cursor={{ fill:  'rgba(106, 99, 241, 0.14)' }}
+                  contentStyle={{ 
+                    backgroundColor: 'var(--sas-navy-light)', 
+                    border: '1px solid var(--glass-border)',
+                    borderRadius: '12px',
+                    boxShadow: '0 8px 24px rgba(0,0,0,0.15)'
+                  }}
+                  formatter={(v: number) => formatCurrency(v)}
                   />
                   <Legend />
                   <Bar yAxisId="left" dataKey="revenue" fill="#6366F1" name="Revenue" />

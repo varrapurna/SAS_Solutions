@@ -238,10 +238,8 @@ def run_classification(request, dataset_id):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
-        # Reconstruct label_classes from the current dataset's target column
-        # This ensures labels match the data being classified, even if the model
-        # was trained on a different dataset
-        if ml_model.target_column and ml_model.target_column in df.columns:
+        # If model is native and label_classes is missing, try to reconstruct as fallback
+        if not label_classes and ml_model.model_source == 'native' and ml_model.target_column and ml_model.target_column in df.columns:
             target_col = df[ml_model.target_column]
             if not pd.api.types.is_numeric_dtype(target_col):
                 from sklearn.preprocessing import LabelEncoder
@@ -285,7 +283,16 @@ def run_classification(request, dataset_id):
             description=f'Ran {ml_model.name} classification on {dataset.filename}',
             metadata={'model_id': str(ml_model.id), 'dataset_id': str(dataset.id)}
         )
-        
+
+        # Notify the user
+        from accounts.models import Notification
+        Notification.objects.create(
+            user=request.user,
+            title='ML Model Complete',
+            message=f'"{ml_model.name}" finished — {len(df)} records classified on {dataset.filename}.',
+            notification_type='success',
+        )
+
         return Response({
             'message': 'Classification completed',
             'result_id': str(result.id),

@@ -21,8 +21,7 @@ export async function fetchApi(endpoint: string, options: RequestInit = {}) {
   });
 
   if (response.status === 401) {
-    // Handle unauthorized - maybe try refresh token or logout
-    // For now simple:
+    
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
   }

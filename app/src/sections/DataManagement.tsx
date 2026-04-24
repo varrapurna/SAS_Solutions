@@ -36,6 +36,9 @@ export function DataManagement() {
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [previewDataset, setPreviewDataset] = useState<Dataset | null>(null);
+  const [previewData, setPreviewData] = useState<{ columns: string[]; rows: any[][] } | null>(null);
+  const [isLoadingPreview, setIsLoadingPreview] = useState(false);
 
 
   const fetchDatasets = async () => {
@@ -55,7 +58,7 @@ export function DataManagement() {
                 uploadedBy: 'You', // Backend might not send this yet, or use d.uploaded_by
                 rowCount: d.row_count || 0,
                 columnCount: d.column_count || 0,
-                status: d.is_active ? 'ready' : 'processing', // Simplified status mapping
+                status: (d.status as 'ready' | 'processing' | 'error') || (d.is_active ? 'ready' : 'processing'),
                 size: d.file_size ? `${(d.file_size / 1024 / 1024).toFixed(2)} MB` : '0 MB'
             })));
         }
@@ -145,8 +148,53 @@ export function DataManagement() {
     }
   };
 
-  const handlePreview = (filename: string) => {
-    toast.info(`Previewing ${filename}...`);
+  const handlePreview = async (dataset: Dataset) => {
+    setPreviewDataset(dataset);
+    setPreviewData(null);
+    setIsLoadingPreview(true);
+    try {
+      const res = await fetchApi(`/datasets/${dataset.id}/preview/`);
+      if (res.ok) {
+        const data = await res.json();
+        // API returns { columns: string[], rows: object[] } — convert rows to arrays
+        if (data.columns && Array.isArray(data.rows)) {
+          const rows = data.rows.map((rowObj: Record<string, any>) =>
+            data.columns.map((col: string) => rowObj[col])
+          );
+          setPreviewData({ columns: data.columns, rows });
+        } else if (Array.isArray(data) && data.length > 0) {
+          const columns = Object.keys(data[0]);
+          const rows = data.map((row: any) => columns.map((col) => row[col]));
+          setPreviewData({ columns, rows });
+        }
+      } else {
+        toast.error('Failed to load preview');
+      }
+    } catch {
+      toast.error('Failed to load preview');
+    } finally {
+      setIsLoadingPreview(false);
+    }
+  };
+
+  const handleDownload = async (dataset: Dataset) => {
+    try {
+      const res = await fetchApi(`/datasets/${dataset.id}/download/`);
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = dataset.filename;
+        a.click();
+        URL.revokeObjectURL(url);
+      } else {
+        // Fallback: notify user
+        toast.info(`Download unavailable for ${dataset.filename}`);
+      }
+    } catch {
+      toast.error('Download failed');
+    }
   };
 
   return (
@@ -223,6 +271,18 @@ export function DataManagement() {
             </tr>
           </thead>
           <tbody className="divide-y divide-sas-lavender/10">
+            {filteredDatasets.length === 0 && (
+              <tr>
+                <td colSpan={7} className="px-6 py-16 text-center">
+                  <div className="flex flex-col items-center gap-3">
+                    <Database className="w-10 h-10 text-sas-lavender/40" />
+                    <p className="text-sas-text-secondary">
+                      {searchQuery ? 'No datasets match your search.' : 'No datasets yet. Click "Upload Dataset" to get started.'}
+                    </p>
+                  </div>
+                </td>
+              </tr>
+            )}
             {filteredDatasets.map((dataset) => (
               <tr key={dataset.id} className="hover:bg-sas-navy/30 transition-colors">
                 <td className="px-6 py-4">
@@ -254,14 +314,15 @@ export function DataManagement() {
                 <td className="px-6 py-4 text-sas-text-secondary">{dataset.uploadDate}</td>
                 <td className="px-6 py-4">
                   <div className="flex items-center justify-end gap-2">
-                    <button 
-                      onClick={() => handlePreview(dataset.filename)}
+                    <button
+                      onClick={() => handlePreview(dataset)}
                       className="p-2 rounded-lg text-sas-text-secondary hover:bg-sas-navy hover:text-sas-text transition-colors"
                       title="Preview"
                     >
                       <Eye className="w-4 h-4" />
                     </button>
-                    <button 
+                    <button
+                      onClick={() => handleDownload(dataset)}
                       className="p-2 rounded-lg text-sas-text-secondary hover:bg-sas-navy hover:text-sas-text transition-colors"
                       title="Download"
                     >
@@ -281,6 +342,67 @@ export function DataManagement() {
           </tbody>
         </table>
       </div>
+
+      {/* Preview Modal */}
+      {previewDataset && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/60" onClick={() => setPreviewDataset(null)} />
+          <div className="relative glass-card w-full max-w-5xl max-h-[80vh] flex flex-col">
+            <div className="p-5 border-b border-sas-lavender/10 flex items-center justify-between flex-shrink-0">
+              <div>
+                <h2 className="text-lg font-heading font-semibold text-sas-text">{previewDataset.filename}</h2>
+                <p className="text-sm text-sas-text-secondary">
+                  {previewDataset.rowCount.toLocaleString()} rows · {previewDataset.columnCount} columns
+                </p>
+              </div>
+              <button onClick={() => setPreviewDataset(null)} className="p-2 rounded-lg text-sas-text-secondary hover:bg-sas-navy transition-colors">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="overflow-auto flex-1">
+              {isLoadingPreview ? (
+                <div className="flex items-center justify-center h-40">
+                  <Loader2 className="w-8 h-8 text-sas-lavender animate-spin" />
+                </div>
+              ) : previewData ? (
+                <table className="w-full text-sm">
+                  <thead className="bg-sas-navy/70 sticky top-0">
+                    <tr>
+                      {previewData.columns.map((col) => (
+                        <th key={col} className="px-4 py-3 text-left text-xs font-semibold text-sas-lavender whitespace-nowrap">
+                          {col}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-sas-lavender/5">
+                    {previewData.rows.slice(0, 50).map((row, i) => (
+                      <tr key={i} className="hover:bg-sas-navy/30 transition-colors">
+                        {row.map((cell, j) => (
+                          <td key={j} className="px-4 py-2.5 text-sas-text-secondary whitespace-nowrap max-w-[200px] truncate">
+                            {cell != null ? String(cell) : '—'}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <div className="flex items-center justify-center h-40 text-sas-text-secondary">
+                  No preview data available
+                </div>
+              )}
+            </div>
+            {previewData && (
+              <div className="p-3 border-t border-sas-lavender/10 flex-shrink-0">
+                <p className="text-xs text-sas-text-secondary text-center">
+                  Showing first {Math.min(50, previewData.rows.length)} of {previewData.rows.length} rows
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Upload Modal */}
       {showUploadModal && (

@@ -16,7 +16,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({
     user: null,
     isAuthenticated: false,
-    isLoading: false,
+    // Start as loading if a token exists — prevents flash of landing/login page
+    isLoading: !!localStorage.getItem('access_token'),
   });
 
   // Check for existing token on mount
@@ -94,11 +95,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 isLoading: false,
             });
             return true;
-        }
-        if (res.ok) {
-            // ... (success logic)
         } else {
-            console.error("Login API Error:", res.status, res.statusText, await res.text());
+            const errorText = await res.text();
+            console.error("Login API Error:", res.status, res.statusText, errorText);
         }
     } catch (error) {
         console.error("Login Network/System Error:", error);

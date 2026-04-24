@@ -1,14 +1,16 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
-import { 
-  LayoutDashboard, 
-  BarChart3, 
-  Brain, 
-  FileText, 
-  Database, 
-  Users, 
-  Settings, 
-  Bell, 
+import { fetchApi } from '@/lib/api';
+import {
+  LayoutDashboard,
+  BarChart3,
+  Brain,
+  FileText,
+  Database,
+  Users,
+  Settings,
+  Bell,
   Search,
   Menu,
   X,
@@ -18,9 +20,7 @@ import {
 import type { UserRole } from '@/types';
 
 interface DashboardLayoutProps {
-  children: React.ReactNode;
-  currentView: string;
-  onViewChange: (view: string) => void;
+  children?: React.ReactNode;
 }
 
 interface NavItem {
@@ -34,15 +34,20 @@ interface NavItem {
 const navItems: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'user'] },
   { id: 'analytics', label: 'Analytics', icon: BarChart3, roles: ['admin', 'user'] },
-  { id: 'classification', label: 'ML Classification', icon: Brain, roles: ['admin', 'user'] },
-  { id: 'reports', label: 'Reports', icon: FileText, roles: ['admin', 'user'], badge: 2 },
+  { id: 'classification', label: 'ML Models', icon: Brain, roles: ['admin', 'user'] },
+  { id: 'reports', label: 'Reports', icon: FileText, roles: ['admin', 'user'] },
   { id: 'data-management', label: 'Data Management', icon: Database, roles: ['admin'] },
   { id: 'user-management', label: 'User Management', icon: Users, roles: ['admin'] },
   { id: 'settings', label: 'Settings', icon: Settings, roles: ['admin', 'user'] },
 ];
 
-export function DashboardLayout({ children, currentView, onViewChange }: DashboardLayoutProps) {
+export function DashboardLayout({ children }: DashboardLayoutProps) {
   const { user, logout, hasRole } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  // Derive currentView from URL path (e.g. "/dashboard" → "dashboard")
+  const currentView = location.pathname.replace('/', '') || 'dashboard';
+
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -50,15 +55,49 @@ export function DashboardLayout({ children, currentView, onViewChange }: Dashboa
 
   const filteredNavItems = navItems.filter(item => hasRole(item.roles));
 
-  const [notifications, setNotifications] = useState([
-    { id: 1, title: 'Report Generated', message: 'Q1 Sales Report is ready', time: '5 min ago', unread: true },
-    { id: 2, title: 'New Dataset', message: 'crm_export_q1.csv uploaded', time: '1 hour ago', unread: true },
-    { id: 3, title: 'Anomaly Detected', message: 'Refund spike in Electronics', time: '2 hours ago', unread: false },
-  ]);
+  const [notifications, setNotifications] = useState<any[]>([]);
 
-  const dismissNotification = (e: React.MouseEvent, id: number) => {
+  const loadNotifications = async () => {
+    try {
+      const res = await fetchApi('/auth/notifications/');
+      if (res.ok) {
+        const data = await res.json();
+        setNotifications(Array.isArray(data) ? data : (data.results || []));
+      }
+    } catch { /* silent */ }
+  };
+
+  useEffect(() => {
+    loadNotifications();
+    // Poll every 30s for new notifications
+    const interval = setInterval(loadNotifications, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const unreadCount = notifications.filter(n => !n.is_read).length;
+
+  const markRead = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    setNotifications(prev => prev.filter(n => n.id !== id));
+    try {
+      await fetchApi(`/auth/notifications/${id}/read/`, { method: 'POST' });
+      setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n));
+    } catch { /* silent */ }
+  };
+
+  const markAllRead = async () => {
+    const unread = notifications.filter(n => !n.is_read);
+    await Promise.all(unread.map(n => fetchApi(`/auth/notifications/${n.id}/read/`, { method: 'POST' })));
+    setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+  };
+
+  const timeAgo = (dateStr: string) => {
+    const diff = Date.now() - new Date(dateStr).getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    return `${Math.floor(hrs / 24)}d ago`;
   };
 
   return (
@@ -84,7 +123,7 @@ export function DashboardLayout({ children, currentView, onViewChange }: Dashboa
           {filteredNavItems.map((item) => (
             <button
               key={item.id}
-              onClick={() => onViewChange(item.id)}
+              onClick={() => navigate(`/${item.id}`)}
               className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl transition-all duration-200 group ${
                 currentView === item.id
                   ? 'bg-sas-lavender/20 text-sas-lavender'
@@ -149,7 +188,7 @@ export function DashboardLayout({ children, currentView, onViewChange }: Dashboa
             <button
               key={item.id}
               onClick={() => {
-                onViewChange(item.id);
+                navigate(`/${item.id}`);
                 setMobileMenuOpen(false);
               }}
               className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl transition-all duration-200 ${
@@ -202,54 +241,54 @@ export function DashboardLayout({ children, currentView, onViewChange }: Dashboa
                 className="relative p-2 rounded-xl text-sas-text-secondary hover:bg-sas-navy hover:text-sas-text transition-colors"
               >
                 <Bell className="w-5 h-5" />
-                <span className="absolute top-1 right-1 w-2 h-2 bg-sas-lavender rounded-full" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-sas-lavender text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
               </button>
 
               {notificationsOpen && (
                 <>
-                  <div 
+                  <div
                     className="fixed inset-0 z-[99] bg-black/20"
                     onClick={() => setNotificationsOpen(false)}
                   />
-                  <div className="absolute right-0 top-full mt-2 w-80 rounded-[22px] border border-sas-lavender/[0.18] bg-sas-navy-light backdrop-blur-[16px] z-[100] py-2 shadow-xl">
-                    <div className="px-4 py-2 border-b border-sas-lavender/10">
-                      <h3 className="text-sm font-semibold text-sas-text">Notifications</h3>
+                  <div className="absolute right-0 top-full mt-2 w-80 rounded-[22px] border border-sas-lavender/[0.18] bg-sas-navy-light backdrop-blur-[16px] z-[100] shadow-xl overflow-hidden">
+                    <div className="px-4 py-3 border-b border-sas-lavender/10 flex items-center justify-between">
+                      <h3 className="text-sm font-semibold text-sas-text">
+                        Notifications {unreadCount > 0 && <span className="text-sas-lavender">({unreadCount} new)</span>}
+                      </h3>
+                      {unreadCount > 0 && (
+                        <button onClick={markAllRead} className="text-xs text-sas-lavender hover:underline">
+                          Mark all read
+                        </button>
+                      )}
                     </div>
-                    <div className="max-h-64 overflow-y-auto">
+                    <div className="max-h-72 overflow-y-auto">
                       {notifications.length === 0 ? (
-                        <div className="p-4 text-center text-sas-text-secondary text-sm">
-                          No new notifications
+                        <div className="p-6 text-center text-sas-text-secondary text-sm">
+                          <Bell className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                          No notifications yet
                         </div>
                       ) : (
                         notifications.map((notif) => (
-                          <div 
+                          <div
                             key={notif.id}
-                            className="px-4 py-3 hover:bg-sas-navy/50 cursor-pointer transition-colors relative group"
+                            onClick={(e) => markRead(e, notif.id)}
+                            className={`px-4 py-3 hover:bg-sas-navy/50 cursor-pointer transition-colors border-b border-sas-lavender/5 last:border-0 ${!notif.is_read ? 'bg-sas-lavender/5' : ''}`}
                           >
-                            <div className="flex items-start gap-3 justify-between">
-                              <div className="flex items-start gap-3">
-                                <div className={`w-2 h-2 rounded-full mt-1.5 ${notif.unread ? 'bg-sas-lavender' : 'bg-sas-text-secondary/30'}`} />
-                                <div>
-                                  <p className="text-sm text-sas-text font-medium">{notif.title}</p>
-                                  <p className="text-xs text-sas-text-secondary">{notif.message}</p>
-                                  <p className="text-xs text-sas-text-secondary/50 mt-1">{notif.time}</p>
-                                </div>
+                            <div className="flex items-start gap-3">
+                              <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${!notif.is_read ? 'bg-sas-lavender' : 'bg-sas-text-secondary/20'}`} />
+                              <div className="flex-1 min-w-0">
+                                <p className={`text-sm font-medium ${!notif.is_read ? 'text-sas-text' : 'text-sas-text-secondary'}`}>{notif.title}</p>
+                                <p className="text-xs text-sas-text-secondary mt-0.5 line-clamp-2">{notif.message}</p>
+                                <p className="text-[10px] text-sas-text-secondary/50 mt-1">{timeAgo(notif.created_at)}</p>
                               </div>
-                              <button 
-                                onClick={(e) => dismissNotification(e, notif.id)}
-                                className="text-sas-text-secondary hover:text-red-400 p-1 rounded-full hover:bg-white/5 opacity-0 group-hover:opacity-100 transition-all"
-                              >
-                                <X className="w-3.5 h-3.5" />
-                              </button>
                             </div>
                           </div>
                         ))
                       )}
-                    </div>
-                    <div className="px-4 py-2 border-t border-sas-lavender/10">
-                      <button className="text-xs text-sas-lavender hover:underline">
-                        View all notifications
-                      </button>
                     </div>
                   </div>
                 </>
@@ -288,7 +327,7 @@ export function DashboardLayout({ children, currentView, onViewChange }: Dashboa
                     <button 
                       onClick={() => {
                         setProfileOpen(false);
-                        onViewChange('settings');
+                        navigate('/settings');
                       }}
                       className="w-full flex items-center gap-3 px-4 py-2 text-sm text-sas-text-secondary hover:bg-sas-navy/50 hover:text-sas-text transition-colors"
                     >
@@ -314,6 +353,7 @@ export function DashboardLayout({ children, currentView, onViewChange }: Dashboa
 
         {/* Page Content */}
         <main className="flex-1 overflow-auto p-4 lg:p-8">
+          <Outlet />
           {children}
         </main>
       </div>

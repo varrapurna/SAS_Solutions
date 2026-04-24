@@ -10,6 +10,7 @@ urlpatterns = [
     path('logout/', views.logout, name='logout'),
     path('refresh/', views.refresh_token, name='refresh_token'),
     path('me/', views.me, name='me'),
+    path('profile/', views.profile_update, name='profile_update'),
     path('change-password/', views.change_password, name='change_password'),
     
     # User Management (Admin only)

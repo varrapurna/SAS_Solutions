@@ -1,14 +1,16 @@
 import { useState, useEffect } from 'react';
-import { 
-  TrendingUp, 
-  DollarSign, 
-  Users, 
-  ShoppingCart, 
+import { useNavigate } from 'react-router-dom';
+import {
+  TrendingUp,
+  DollarSign,
+  Users,
+  ShoppingCart,
   Activity,
   Calendar,
   Download,
   RefreshCw,
-  FileText
+  FileText,
+  AlertCircle
 } from 'lucide-react';
 import { 
   AreaChart, 
@@ -29,13 +31,10 @@ import { fetchApi } from '@/lib/api';
 
 const COLORS = ['#6366F1', '#14b8a6', '#f59e0b', '#ef4444', '#2196F3'];
 
-interface DashboardProps {
-  onNavigate?: (view: string) => void;
-}
-
-export function Dashboard({ onNavigate }: DashboardProps) {
+export function Dashboard() {
+  const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
-  const [dateRange, setDateRange] = useState('30d');
+  const [dateRange, setDateRange] = useState('all');
   
   // Data State
   const [datasets, setDatasets] = useState<any[]>([]);
@@ -56,8 +55,8 @@ export function Dashboard({ onNavigate }: DashboardProps) {
                 const data = await res.json();
                 const ds = Array.isArray(data) ? data : (data.results || []);
                 setDatasets(ds);
-                // Select first active dataset by default if available
-                const active = ds.find((d: any) => d.is_active) || ds[0];
+                // Prefer the first ready dataset, fallback to first dataset
+                const active = ds.find((d: any) => d.status === 'ready') || ds[0];
                 if (active) setSelectedDatasetId(active.id);
             }
         } catch (error) {
@@ -113,6 +112,32 @@ export function Dashboard({ onNavigate }: DashboardProps) {
   const handleRefresh = () => {
     fetchAnalytics();
     toast.success('Dashboard refreshed');
+  };
+
+  const handleExport = () => {
+    if (!kpis && !revenueData.length) {
+      toast.error('No data to export');
+      return;
+    }
+    const rows = [
+      ['Metric', 'Value'],
+      ['Total Revenue', kpis?.total_revenue?.value ?? 0],
+      ['Total Orders', kpis?.total_orders?.value ?? 0],
+      ['Avg Order Value', kpis?.average_order_value?.value ?? 0],
+      ['Unique Customers', kpis?.unique_customers?.value ?? 0],
+      [],
+      ['Date', 'Revenue', 'Orders'],
+      ...revenueData.map(r => [r.date, r.revenue, r.orders]),
+    ];
+    const csv = rows.map(r => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dashboard-${dateRange}-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('Dashboard data exported');
   };
 
   const formatCurrency = (value: number) => {
@@ -174,6 +199,27 @@ export function Dashboard({ onNavigate }: DashboardProps) {
       ];
   };
 
+  const selectedDataset = datasets.find(d => d.id === selectedDatasetId);
+  const isProcessing = selectedDataset && selectedDataset.status !== 'ready';
+
+  // Auto-refresh every 5s while dataset is processing
+  useEffect(() => {
+    if (!isProcessing) return;
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetchApi('/datasets/');
+        if (res.ok) {
+          const data = await res.json();
+          const ds = Array.isArray(data) ? data : (data.results || []);
+          setDatasets(ds);
+          const found = ds.find((d: any) => d.id === selectedDatasetId);
+          if (found?.status === 'ready') fetchAnalytics();
+        }
+      } catch {}
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [isProcessing, selectedDatasetId]);
+
   if(!datasets.length) {
       return (
         <div className="flex flex-col items-center justify-center h-[60vh] text-center space-y-4">
@@ -186,7 +232,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
             </p>
              
              <button 
-               onClick={() => onNavigate?.('data-management')}
+               onClick={() => navigate('/data-management')}
                className="p-4 bg-sas-navy/50 rounded-xl border border-sas-lavender/10 text-sm text-sas-lavender hover:bg-sas-navy hover:text-white transition-colors cursor-pointer"
              >
                 Navigate to <strong>Data Management</strong> to upload a CSV file.
@@ -220,7 +266,7 @@ export function Dashboard({ onNavigate }: DashboardProps) {
 
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-sas-navy/50 border border-sas-lavender/10">
             <Calendar className="w-4 h-4 text-sas-text-secondary" />
-            <select 
+            <select
               value={dateRange}
               onChange={(e) => setDateRange(e.target.value)}
               className="bg-transparent text-sm text-sas-text focus:outline-none cursor-pointer"
@@ -240,12 +286,34 @@ export function Dashboard({ onNavigate }: DashboardProps) {
             <RefreshCw className="w-4 h-4" />
           </button>
           
-          <button className="btn-primary flex items-center gap-2 text-sm">
+          <button onClick={handleExport} className="btn-primary flex items-center gap-2 text-sm">
             <Download className="w-4 h-4" />
             Export
           </button>
         </div>
       </div>
+
+      {/* Processing Banner */}
+      {isProcessing && (
+        <div className="flex items-center gap-3 p-4 rounded-xl bg-yellow-500/10 border border-yellow-500/30 text-yellow-400">
+          <AlertCircle className="w-5 h-5 flex-shrink-0" />
+          <p className="text-sm">
+            <strong>{selectedDataset?.filename}</strong> is still being processed. Analytics will appear automatically once ready — refreshing every 5 seconds.
+          </p>
+        </div>
+      )}
+
+      {/* No data for selected period */}
+      {kpis && !isLoading && !isProcessing && dateRange !== 'all' &&
+        getDisplayKPIs().every(k => k.value === 0) && (
+        <div className="flex items-center gap-3 p-4 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-400">
+          <AlertCircle className="w-5 h-5 flex-shrink-0" />
+          <p className="text-sm">
+            No data found for <strong>{dateRange === 'ytd' ? 'Year to date' : dateRange === '7d' ? 'Last 7 days' : dateRange === '30d' ? 'Last 30 days' : 'Last 90 days'}</strong>.
+            Your dataset may contain older records — try switching to <button onClick={() => setDateRange('all')} className="underline font-semibold hover:text-blue-300">All Time</button>.
+          </p>
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

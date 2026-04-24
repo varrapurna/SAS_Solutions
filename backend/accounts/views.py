@@ -139,6 +139,31 @@ def me(request):
     return Response(UserSerializer(request.user).data)
 
 
+@api_view(['PATCH'])
+@permission_classes([permissions.IsAuthenticated])
+def profile_update(request):
+    """Update current user's own profile"""
+    serializer = UserUpdateSerializer(request.user, data=request.data, partial=True)
+    if not serializer.is_valid():
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    # Prevent non-admins from changing their role or active status
+    if not request.user.is_admin:
+        serializer.validated_data.pop('role', None)
+        serializer.validated_data.pop('is_active', None)
+
+    user = serializer.save()
+
+    UserActivity.objects.create(
+        user=user,
+        action='update',
+        description='Profile updated',
+        ip_address=get_client_ip(request),
+    )
+
+    return Response(UserSerializer(user).data)
+
+
 @api_view(['POST'])
 @permission_classes([permissions.IsAuthenticated])
 def change_password(request):

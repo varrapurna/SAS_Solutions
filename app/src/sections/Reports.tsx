@@ -89,22 +89,29 @@ export function Reports() {
       return;
     }
 
+    const template = templates.find(t => t.id === selectedTemplate);
+    if (!template) { toast.error('Template not found'); return; }
+
     setGeneratingReport(true);
-    toast.info('Generating report...');
+    toast.info('Generating report — this may take a few seconds…');
 
     try {
         const res = await fetchApi(`/reports/generate/${selectedDatasetId}/`, {
             method: 'POST',
-            body: JSON.stringify({ template_id: selectedTemplate }) // Assuming backend accepts this
+            body: JSON.stringify({
+                report_type: template.report_type,
+                name: template.name + ' — ' + new Date().toLocaleDateString(),
+            })
         });
 
         if (res.ok) {
-            toast.success('Report generation started');
-            fetchReports(); // Refresh list
+            toast.success('Report ready!');
             setShowNewReportModal(false);
             setSelectedTemplate(null);
+            fetchReports();
         } else {
-            toast.error("Failed to start generation");
+            const err = await res.json().catch(() => ({}));
+            toast.error(err.error || 'Failed to generate report');
         }
     } catch (error) {
         toast.error("Error generating report");

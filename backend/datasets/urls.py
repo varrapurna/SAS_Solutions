@@ -11,6 +11,7 @@ urlpatterns = [
     
     # Dataset operations
     path('<uuid:dataset_id>/preview/', views.dataset_preview, name='dataset_preview'),
+    path('<uuid:dataset_id>/download/', views.dataset_download, name='dataset_download'),
     path('<uuid:dataset_id>/summary/', views.dataset_summary, name='dataset_summary'),
     path('<uuid:dataset_id>/filter/', views.filter_sales_data, name='filter_sales_data'),
     
